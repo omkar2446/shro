@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -138,15 +139,26 @@ class ViewerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-    def _is_local_request(self) -> bool:
-        host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
-        if host not in {"127.0.0.1", "localhost"}:
-            return False
+    def _is_same_origin_request(self) -> bool:
         origin = self.headers.get("Origin")
         if origin is None:
             return True
-        parsed = urlsplit(origin)
-        return parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"} and parsed.port == 8000
+        try:
+            host = urlsplit(f"//{self.headers.get('Host', '')}")
+            parsed_origin = urlsplit(origin)
+            if (
+                not host.hostname
+                or not parsed_origin.hostname
+                or parsed_origin.scheme not in {"http", "https"}
+                or parsed_origin.hostname.lower() != host.hostname.lower()
+            ):
+                return False
+            default_port = 443 if parsed_origin.scheme == "https" else 80
+            host_port = host.port or default_port
+            origin_port = parsed_origin.port or default_port
+            return host_port == origin_port
+        except ValueError:
+            return False
 
     def do_GET(self) -> None:
         if urlsplit(self.path).path not in {"/", "/index.html"}:
@@ -168,8 +180,8 @@ class ViewerHandler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != "/api/convert":
             self._send_json(404, {"error": "Not found."})
             return
-        if not self._is_local_request():
-            self._send_json(403, {"error": "Requests are only accepted from this local SHRO Viewer."})
+        if not self._is_same_origin_request():
+            self._send_json(403, {"error": "Requests must come from this SHRO Viewer."})
             return
 
         try:
@@ -227,10 +239,19 @@ class ViewerHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    address = ("127.0.0.1", 8000)
+    host = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+    try:
+        port = int(os.environ.get("PORT", "8000"))
+    except ValueError as exc:
+        raise ValueError("PORT must be a valid port number.") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT must be between 1 and 65535.")
+
+    address = (host, port)
     server = ThreadingHTTPServer(address, ViewerHandler)
-    print("SHRO Viewer is available at http://127.0.0.1:8000")
-    print("This server listens only on this computer. Press Ctrl+C to stop.")
+    print(f"SHRO Viewer listening on {host}:{port}")
+    if host in {"127.0.0.1", "localhost"}:
+        print(f"Open http://{host}:{port} in your browser. Press Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

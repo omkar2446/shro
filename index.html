@@ -172,7 +172,7 @@
         <span class="brand-mark" aria-hidden="true">SH</span>
         <span><span class="brand-name">SHRO</span><span class="brand-subtitle">Black &amp; white text art</span></span>
       </a>
-      <span class="local-badge">Local Python backend</span>
+      <span id="backend-label" class="local-badge">Python backend</span>
     </header>
     <section class="intro">
       <h1>Make pictures speak.</h1>
@@ -240,7 +240,7 @@
             </div>
           </article>
         </div>
-        <p class="footer-note">Files are processed by the Python app on this computer only.</p>
+        <p id="privacy-note" class="footer-note">Files are processed by the Python app.</p>
       </div>
     </section>
   </main>
@@ -266,6 +266,8 @@
       const fileInput = document.getElementById("file-input");
       const browseButton = document.getElementById("browse-button");
       const dropzone = document.getElementById("dropzone");
+      const backendLabel = document.getElementById("backend-label");
+      const privacyNote = document.getElementById("privacy-note");
       const errorMessage = document.getElementById("error-message");
       const detailSlider = document.getElementById("detail-slider");
       const detailValue = document.getElementById("detail-value");
@@ -294,6 +296,12 @@
       let requestNumber = 0;
       let originalUrl = null;
       let activeImageFile = null;
+
+      const localViewer = ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
+      backendLabel.textContent = localViewer ? "Local Python backend" : "Hosted Python backend";
+      privacyNote.textContent = localViewer
+        ? "Files are processed by the Python app on this computer only."
+        : "Files are sent to the hosted Python app for processing.";
 
       function setError(message) {
         errorMessage.textContent = message || "";
