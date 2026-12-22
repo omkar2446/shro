@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <title>SHRO Viewer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080808;
+      --panel: #121212;
+      --border: #303030;
+      --muted: #a0a0a0;
+      --text: #f5f5f5;
+      --white: #fff;
+      --danger: #ffaaaa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #080808;
+      color: var(--text);
+      font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    button, input[type="range"] { accent-color: var(--white); }
+    .app-shell { width: min(1160px, 100%); margin: 0 auto; padding: 28px 24px 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+    .brand-mark {
+      display: grid; width: 42px; height: 42px; place-items: center;
+      border: 1px solid #777; border-radius: 12px; background: #181818;
+      color: #fff; font: 700 17px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: -2px;
+    }
+    .brand-name { font-size: 17px; font-weight: 750; letter-spacing: .13em; }
+    .brand-subtitle { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; }
+    .local-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; color: #ccc; font-size: 12px; }
+    .intro { margin-bottom: 22px; }
+    h1 { margin: 0; font-size: clamp(25px, 4vw, 34px); line-height: 1.2; letter-spacing: -.04em; }
+    .intro p { margin: 8px 0 0; color: var(--muted); }
+    .dropzone {
+      display: flex; min-height: 138px; align-items: center; justify-content: center; gap: 15px;
+      padding: 22px; border: 1px dashed #777; border-radius: 16px;
+      background: #111; text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease;
+    }
+    .dropzone.is-over { transform: translateY(-2px); border-color: #fff; background: #1b1b1b; }
+    .upload-icon { display: grid; width: 50px; height: 50px; flex: 0 0 auto; place-items: center; border: 1px solid #555; border-radius: 14px; background: #1c1c1c; color: #fff; font-size: 23px; }
+    .drop-copy strong { display: block; font-size: 15px; }
+    .drop-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+    .drop-copy button { margin-top: 11px; padding: 7px 12px; border: 1px solid #777; border-radius: 8px; background: #222; color: #fff; cursor: pointer; font-size: 13px; font-weight: 650; }
+    .drop-copy button:hover { background: #333; }
+    #file-input { display: none; }
+    .message { display: none; margin: 12px 0 0; padding: 10px 13px; border: 1px solid #754444; border-radius: 9px; background: #271919; color: var(--danger); font-size: 13px; }
+    .message.visible { display: block; }
+    .workspace { margin-top: 24px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 15px 22px; padding: 16px; border: 1px solid var(--border); border-radius: 14px 14px 0 0; background: var(--panel); }
+    .control { min-width: 160px; }
+    .control-detail { flex: 1 1 230px; }
+    .control label { display: block; margin-bottom: 7px; color: #c7c7c7; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+    .control-hint { margin: 6px 0 0; color: #999; font-size: 11px; }
+    .detail-value { float: right; color: #fff; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; margin: 0; cursor: pointer; }
+    input:disabled { opacity: .55; cursor: not-allowed; }
+    .mode-label { display: flex; min-height: 38px; align-items: center; color: #eee; font-size: 13px; font-weight: 600; }
+    .check-control { display: flex; min-height: 38px; align-items: center; gap: 8px; color: #ddd; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .check-control input { width: 16px; height: 16px; margin: 0; }
+    .check-control[hidden] { display: none; }
+    .actions { display: flex; gap: 8px; margin-left: auto; }
+    .action-button { min-height: 38px; padding: 8px 12px; border: 1px solid #555; border-radius: 8px; background: #202020; color: #fff; cursor: pointer; font-size: 13px; font-weight: 650; white-space: nowrap; }
+    .action-button.primary { border-color: #aaa; background: #eee; color: #080808; }
+    .action-button:hover:not(:disabled) { filter: brightness(1.15); }
+    .action-button:disabled { opacity: .42; cursor: not-allowed; }
+    .artboard { padding: 18px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 14px 14px; background: #101010; }
+    .preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .preview-grid.single { grid-template-columns: minmax(0, 1fr); }
+    .preview-card { min-width: 0; overflow: hidden; border: 1px solid #303030; border-radius: 11px; background: #000; }
+    .preview-heading { display: flex; min-height: 39px; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #292929; background: #171717; color: #ddd; font-size: 12px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+    .preview-heading span:last-child { color: #999; font: 11px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0; text-transform: none; }
+    .preview-head-actions { display: flex; align-items: center; gap: 8px; }
+    .preview-action {
+      padding: 4px 8px;
+      border: 1px solid #555;
+      border-radius: 6px;
+      background: #222;
+      color: #fff;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .preview-action:hover { background: #333; }
+    .preview-content { display: grid; min-height: 230px; padding: 16px; place-items: center; background: #000; }
+    canvas { display: block; width: 100%; height: auto; }
+    #render-canvas {
+      width: auto;
+      max-width: 100%;
+      max-height: min(65vh, 680px);
+      object-fit: contain;
+    }
+    #original-image { display: block; width: 100%; max-height: min(65vh, 680px); object-fit: contain; }
+    #photo-dialog {
+      max-width: 96vw;
+      max-height: 96vh;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid #555;
+      border-radius: 12px;
+      background: #050505;
+      color: #fff;
+    }
+    #photo-dialog::backdrop { background: #000d; }
+    .photo-dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #333;
+      background: #151515;
+    }
+    #full-photo {
+      display: block;
+      max-width: 96vw;
+      max-height: calc(94vh - 48px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+    #full-photo[hidden], #render-canvas[hidden], #full-render-content[hidden] { display: none; }
+    #photo-dialog.render-mode #render-canvas {
+      max-width: 96vw;
+      max-height: calc(94vh - 48px);
+    }
+    #full-render-content { display: grid; place-items: center; }
+    .empty-state { padding: 45px 20px; color: #999; text-align: center; }
+    .empty-state strong { display: block; margin-bottom: 5px; color: #eee; }
+    .empty-state span { font-size: 13px; }
+    .footer-note { margin: 14px 2px 0; color: #999; font-size: 12px; text-align: center; }
+    @media (max-width: 760px) {
+      .app-shell { padding: 20px 15px 32px; }
+      .topbar { margin-bottom: 23px; }
+      .toolbar { align-items: stretch; }
+      .control, .control-detail { min-width: 0; flex: 1 1 100%; }
+      .control-rendering, .check-control { flex: 1 1 calc(50% - 12px); }
+      .actions { width: 100%; margin-left: 0; }
+      .actions .action-button { flex: 1; }
+      .preview-grid { grid-template-columns: minmax(0, 1fr); }
+      .preview-content { min-height: 190px; padding: 12px; }
+      #render-canvas, #original-image { max-height: 72vh; }
+    }
+    @media (max-width: 420px) {
+      .topbar { flex-wrap: wrap; gap: 10px; }
+      .local-badge { padding: 7px 9px; font-size: 11px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 38px; height: 38px; }
+      .dropzone { align-items: flex-start; padding: 18px 14px; }
+      .upload-icon { width: 42px; height: 42px; }
+      .drop-copy button, .action-button { min-height: 44px; }
+      .preview-action { min-height: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="SHRO Viewer home">
+        <span class="brand-mark" aria-hidden="true">SH</span>
+        <span><span class="brand-name">SHRO</span><span class="brand-subtitle">Black &amp; white text art</span></span>
+      </a>
+      <span class="local-badge">Local Python backend</span>
+    </header>
+    <section class="intro">
+      <h1>Make pictures speak.</h1>
+      <p>Turn an image into white-on-black character art, then save and share it as a SHRO file.</p>
+    </section>
+    <section id="dropzone" class="dropzone" aria-label="Open an image or SHRO file">
+      <div class="upload-icon" aria-hidden="true">↥</div>
+      <div class="drop-copy">
+        <strong>Drop an image or .shro file here</strong>
+        <span>PNG, JPG, WEBP, or SHRO · up to 20 MB</span>
+        <span>To convert an image, open it here and export as SHRO. Renaming its extension alone does not convert it.</span>
+        <button id="browse-button" type="button">Choose a file</button>
+      </div>
+      <input id="file-input" type="file">
+    </section>
+    <p id="error-message" class="message" role="alert"></p>
+
+    <section class="workspace" aria-label="SHRO artwork" aria-live="polite">
+      <div class="toolbar">
+        <div class="control control-detail">
+          <label for="detail-slider">Detail <span id="detail-value" class="detail-value">160 columns</span></label>
+          <input id="detail-slider" type="range" min="40" max="300" value="160">
+          <p class="control-hint">More columns preserve finer image detail.</p>
+        </div>
+        <div class="control control-rendering">
+          <label>Rendering</label>
+          <div class="mode-label">White symbols on black</div>
+        </div>
+        <label id="original-toggle" class="check-control" hidden>
+          <input id="show-original" type="checkbox" checked>
+          Show original
+        </label>
+        <div class="actions">
+          <button id="export-shro" class="action-button primary" type="button" disabled>↓ SHRO</button>
+          <button id="export-jpg" class="action-button" type="button" disabled>↓ JPG</button>
+          <button id="export-png" class="action-button" type="button" disabled>↓ PNG</button>
+        </div>
+      </div>
+      <div class="artboard">
+        <div id="preview-grid" class="preview-grid single">
+          <article id="original-card" class="preview-card" hidden>
+            <div class="preview-heading">
+              <span>Original</span>
+              <div class="preview-head-actions">
+                <span id="original-size"></span>
+                <button id="view-full-photo" class="preview-action" type="button">View input photo</button>
+              </div>
+            </div>
+            <div class="preview-content"><img id="original-image" alt="Original uploaded image"></div>
+          </article>
+          <article class="preview-card">
+            <div class="preview-heading">
+              <span>SHRO render</span>
+              <div class="preview-head-actions">
+                <span id="grid-size"></span>
+                <button id="view-full-render" class="preview-action" type="button" disabled>View SHRO output</button>
+              </div>
+            </div>
+            <div id="render-content" class="preview-content">
+              <canvas id="render-canvas" aria-label="Rendered black and white SHRO text artwork" hidden></canvas>
+              <div id="empty-state" class="empty-state">
+                <strong>Your canvas is ready</strong>
+                <span>Choose or drop an image to get started.</span>
+              </div>
+            </div>
+          </article>
+        </div>
+        <p class="footer-note">Files are processed by the Python app on this computer only.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="photo-dialog" aria-labelledby="photo-dialog-title">
+    <div class="photo-dialog-header">
+      <strong id="photo-dialog-title">Original photo</strong>
+      <button id="close-photo-dialog" class="action-button" type="button">Close</button>
+    </div>
+    <img id="full-photo" alt="Full-size original uploaded photo">
+    <div id="full-render-content" hidden></div>
+  </dialog>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const RAMP = " .:-+*01#%@";
+      const MAX_FILE_BYTES = 20 * 1024 * 1024;
+      const CELL_WIDTH = 8;
+      const CELL_HEIGHT = 14;
+      const BACKGROUND = "#000000";
+      const fileInput = document.getElementById("file-input");
+      const browseButton = document.getElementById("browse-button");
+      const dropzone = document.getElementById("dropzone");
+      const errorMessage = document.getElementById("error-message");
+      const detailSlider = document.getElementById("detail-slider");
+      const detailValue = document.getElementById("detail-value");
+      const originalToggle = document.getElementById("original-toggle");
+      const showOriginal = document.getElementById("show-original");
+      const originalCard = document.getElementById("original-card");
+      const originalImage = document.getElementById("original-image");
+      const fullPhoto = document.getElementById("full-photo");
+      const photoDialog = document.getElementById("photo-dialog");
+      const photoDialogTitle = document.getElementById("photo-dialog-title");
+      const fullRenderContent = document.getElementById("full-render-content");
+      const originalSize = document.getElementById("original-size");
+      const previewGrid = document.getElementById("preview-grid");
+      const renderContent = document.getElementById("render-content");
+      const renderCanvas = document.getElementById("render-canvas");
+      const renderContext = renderCanvas.getContext("2d");
+      const emptyState = document.getElementById("empty-state");
+      const gridSize = document.getElementById("grid-size");
+      const exportShroButton = document.getElementById("export-shro");
+      const exportJpgButton = document.getElementById("export-jpg");
+      const exportPngButton = document.getElementById("export-png");
+      const viewFullRenderButton = document.getElementById("view-full-render");
+
+      let artwork = null;
+      let sourceKind = null;
+      let requestNumber = 0;
+      let originalUrl = null;
+      let activeImageFile = null;
+
+      function setError(message) {
+        errorMessage.textContent = message || "";
+        errorMessage.classList.toggle("visible", Boolean(message));
+      }
+
+      function updatePreview() {
+        const showImage = sourceKind === "image" && showOriginal.checked;
+        originalCard.hidden = !showImage;
+        originalToggle.hidden = sourceKind !== "image";
+        previewGrid.classList.toggle("single", !showImage);
+      }
+
+      function drawArtwork() {
+        if (!artwork) return;
+        renderCanvas.width = artwork.cols * CELL_WIDTH;
+        renderCanvas.height = artwork.rows * CELL_HEIGHT;
+        renderContext.fillStyle = BACKGROUND;
+        renderContext.fillRect(0, 0, renderCanvas.width, renderCanvas.height);
+        renderContext.fillStyle = "#ffffff";
+        renderContext.font = '12px ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace';
+        renderContext.textBaseline = "alphabetic";
+        for (let row = 0; row < artwork.rows; row += 1) {
+          const line = artwork.chars[row];
+          for (let col = 0; col < artwork.cols; col += 1) {
+            if (line[col] !== " ") renderContext.fillText(line[col], col * CELL_WIDTH, row * CELL_HEIGHT + CELL_HEIGHT - 2);
+          }
+        }
+        renderCanvas.hidden = false;
+        emptyState.hidden = true;
+        gridSize.textContent = `${artwork.cols} × ${artwork.rows}`;
+        exportShroButton.disabled = false;
+        exportJpgButton.disabled = false;
+        exportPngButton.disabled = false;
+        viewFullRenderButton.disabled = false;
+      }
+
+      function setArtwork(data, kind) {
+        if (!data || !Number.isInteger(data.cols) || !Number.isInteger(data.rows) ||
+            !Array.isArray(data.chars) || data.chars.length !== data.rows ||
+            data.chars.some(line => typeof line !== "string" || line.length !== data.cols || [...line].some(char => !RAMP.includes(char)))) {
+          throw new Error("The Python backend returned an invalid character grid.");
+        }
+        artwork = { cols: data.cols, rows: data.rows, chars: data.chars };
+        sourceKind = kind;
+        detailSlider.disabled = kind === "shro";
+        if (kind === "shro") detailValue.textContent = `${data.cols} columns`;
+        else detailValue.textContent = `${detailSlider.value} columns`;
+        updatePreview();
+        drawArtwork();
+      }
+
+      async function openFile(file, fromSlider = false) {
+        if (!file) return;
+        setError("");
+        if (file.size > MAX_FILE_BYTES) {
+          setError("This file is larger than the 20 MB limit.");
+          return;
+        }
+        if (file.size === 0) {
+          setError("This file is empty.");
+          return;
+        }
+        const thisRequest = ++requestNumber;
+        if (!fromSlider) detailSlider.disabled = true;
+        browseButton.disabled = true;
+        try {
+          const response = await fetch(`/api/convert?columns=${detailSlider.value}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: file
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not process this file.");
+          if (thisRequest !== requestNumber) return;
+
+          if (result.kind === "image") {
+            if (originalUrl) URL.revokeObjectURL(originalUrl);
+            originalUrl = URL.createObjectURL(file);
+            originalImage.src = originalUrl;
+            fullPhoto.src = originalUrl;
+            originalSize.textContent = `${result.original_width} × ${result.original_height}`;
+            activeImageFile = file;
+            detailSlider.disabled = false;
+          } else {
+            activeImageFile = null;
+            if (photoDialog.open) photoDialog.close();
+            originalImage.removeAttribute("src");
+            fullPhoto.removeAttribute("src");
+            if (originalUrl) {
+              URL.revokeObjectURL(originalUrl);
+              originalUrl = null;
+            }
+          }
+          setArtwork(result.artwork, result.kind);
+        } catch (error) {
+          if (thisRequest === requestNumber) {
+            detailSlider.disabled = sourceKind === "shro";
+            setError(error instanceof Error ? error.message : "Could not process this file.");
+          }
+        } finally {
+          browseButton.disabled = false;
+        }
+      }
+
+      function download(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportShro() {
+        if (!artwork) return;
+        const text = [
+          "SHRO 1",
+          `cols=${artwork.cols} rows=${artwork.rows} mode=white`,
+          "---",
+          ...artwork.chars,
+          ""
+        ].join("\n");
+        download(new Blob([text], { type: "text/plain;charset=utf-8" }), "artwork.shro");
+      }
+
+      function exportPng() {
+        if (!renderCanvas.width || !renderCanvas.height) return;
+        renderCanvas.toBlob(blob => {
+          if (blob) download(blob, "artwork.png");
+          else setError("Could not create the PNG image.");
+        }, "image/png");
+      }
+
+      function exportJpg() {
+        if (!renderCanvas.width || !renderCanvas.height) return;
+        renderCanvas.toBlob(blob => {
+          if (blob) download(blob, "artwork.jpg");
+          else setError("Could not create the JPG image.");
+        }, "image/jpeg", 0.98);
+      }
+
+      function showFullPhoto() {
+        if (!originalUrl) return;
+        photoDialogTitle.textContent = "Original photo";
+        photoDialog.classList.remove("render-mode");
+        fullPhoto.hidden = false;
+        fullRenderContent.hidden = true;
+        photoDialog.showModal();
+      }
+
+      function showFullRender() {
+        if (!artwork) return;
+        photoDialogTitle.textContent = "Full-size SHRO artwork";
+        photoDialog.classList.add("render-mode");
+        fullPhoto.hidden = true;
+        fullRenderContent.hidden = false;
+        fullRenderContent.appendChild(renderCanvas);
+        photoDialog.showModal();
+      }
+
+      browseButton.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => {
+        openFile(fileInput.files && fileInput.files[0]);
+        fileInput.value = "";
+      });
+      detailSlider.addEventListener("input", () => {
+        detailValue.textContent = `${detailSlider.value} columns`;
+        if (sourceKind !== "image") return;
+        if (activeImageFile) openFile(activeImageFile, true);
+      });
+      showOriginal.addEventListener("change", updatePreview);
+      exportShroButton.addEventListener("click", exportShro);
+      exportJpgButton.addEventListener("click", exportJpg);
+      exportPngButton.addEventListener("click", exportPng);
+      document.getElementById("view-full-photo").addEventListener("click", showFullPhoto);
+      viewFullRenderButton.addEventListener("click", showFullRender);
+      document.getElementById("close-photo-dialog").addEventListener("click", () => photoDialog.close());
+      photoDialog.addEventListener("close", () => {
+        photoDialog.classList.remove("render-mode");
+        if (renderCanvas.parentElement === fullRenderContent) {
+          renderContent.insertBefore(renderCanvas, emptyState);
+        }
+      });
+
+      ["dragenter", "dragover"].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        dropzone.classList.add("is-over");
+      }));
+      ["dragleave", "drop"].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        dropzone.classList.remove("is-over");
+      }));
+      dropzone.addEventListener("drop", event => openFile(event.dataTransfer && event.dataTransfer.files[0]));
+      document.addEventListener("dragover", event => event.preventDefault());
+      document.addEventListener("drop", event => event.preventDefault());
+      window.addEventListener("beforeunload", () => {
+        if (originalUrl) URL.revokeObjectURL(originalUrl);
+      });
+
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>
